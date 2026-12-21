@@ -4,6 +4,7 @@ import {
     type FlowsheetSteps,
     type idaesRunInfo,
     type FlowsheetRunnerResult,
+    type ComparisonReport,
     type EditorContent,
     type ActivateFileName,
     type ExtensionErrorLogsType,
@@ -27,6 +28,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [selectedSteps, setSelectedSteps] = useState<FlowsheetSteps>([]);
     const [isRunningFlowsheet, setIsRunningFlowsheet] = useState(false);
     const [flowsheetRunnerResult, setFlowsheetRunnerResult] = useState<FlowsheetRunnerResult | null>(null);
+    const [comparisonResults, setComparisonResults] = useState<ComparisonReport[]>([]);
     const [editorContent, setEditorContent] = useState<EditorContent>("");
     const [activateFileName, setActivateFileName] = useState<ActivateFileName>("");
     const [mermaidDiagram, setMermaidDiagram] = useState<MermaidDiagram>('');
@@ -60,6 +62,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             setIsRunningFlowsheet,
             flowsheetRunnerResult,
             setFlowsheetRunnerResult,
+            comparisonResults,
+            setComparisonResults,
             editorContent,
             setEditorContent,
             activateFileName,

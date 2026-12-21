@@ -8,15 +8,13 @@
 }
 
 .controlBar {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
 }
 
 .searchBox {
-    flex: 1;
+    min-width: 0;
     width: 100%;
     max-width: 100%;
     padding: 8px 12px;
@@ -40,11 +38,10 @@
 }
 
 .actionGroup {
+    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 15px;
-    width: 100%;
-    padding-top: 10px;
 }
 
 .runCount {
@@ -63,8 +60,18 @@
     font-weight: 500;
 }
 
-.primaryButton:hover {
+.primaryButton:enabled:hover {
     background-color: var(--vscode-button-hoverBackground);
+}
+
+.primaryButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.primaryButton:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
 }
 
 .tableContainer {
@@ -73,9 +80,14 @@
     background-color: var(--vscode-editor-background);
 }
 
-.headerRow {
+.headerRow,
+.dataRow {
     display: grid;
-    grid-template-columns: 50px 70px 1fr 60px;
+    grid-template-columns: 24px 46px 62px minmax(0, 1fr) 44px;
+    gap: 6px;
+}
+
+.headerRow {
     padding: 10px;
     background-color: var(--vscode-editorGroupHeader-tabsBackground);
     border-bottom: 1px solid var(--vscode-panel-border, #333);
@@ -83,7 +95,6 @@
     border-top-right-radius: 6px;
     font-size: 14px;
     color: var(--vscode-editor-foreground);
-    gap: 10px;
 }
 
 .dataRowContainer {
@@ -95,15 +106,30 @@
 }
 
 .dataRow {
-    display: grid;
-    grid-template-columns: 50px 70px 1fr 60px;
     padding: 12px 10px;
     border-bottom: 1px solid var(--vscode-panel-border, #333);
     align-items: center;
     cursor: pointer;
     font-size: 13px;
     transition: background-color 0.1s ease;
-    gap: 10px;
+}
+
+.runSelection {
+    display: grid;
+    place-items: center;
+    min-height: 24px;
+    cursor: pointer;
+}
+
+.runSelection input {
+    margin: 0;
+    accent-color: var(--vscode-button-background);
+    cursor: pointer;
+}
+
+.runSelection input:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
 }
 
 .dataRow:hover {

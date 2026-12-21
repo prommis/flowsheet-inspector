@@ -8,9 +8,19 @@ import FeedbackUi from "./treeview/feedback_ui";
 
 export default function TreePage() {
     const [view, setView] = useState("runFlowsheet");
+    const [selectedRunIds, setSelectedRunIds] = useState<Set<number>>(() => new Set());
     // When true the whole tree app main area is replaced by the feedback
     // panel; closing it returns to the steps (runFlowsheet) main panel.
     const [showFeedback, setShowFeedback] = useState(false);
+
+    const toggleRunSelection = (id: number) => {
+        setSelectedRunIds(previous => {
+            const updated = new Set(previous);
+            if (updated.has(id)) updated.delete(id);
+            else updated.add(id);
+            return updated;
+        });
+    };
 
     const switchViewHandler = (viewName: string) => {
         setView(viewName);
@@ -63,7 +73,12 @@ export default function TreePage() {
                 </li>
             </ul>
             {view === "runFlowsheet" && <RunFlowsheetView />}
-            {view === "loadFlowsheet" && <LoadFlowsheetView />}
+            {view === "loadFlowsheet" && (
+                <LoadFlowsheetView
+                    selectedRunIds={selectedRunIds}
+                    onToggleRun={toggleRunSelection}
+                />
+            )}
 
             <div
                 className={css.feedback_footer_row}

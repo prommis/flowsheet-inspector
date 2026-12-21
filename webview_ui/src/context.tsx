@@ -8,6 +8,8 @@ import {
     type SetIsRunningFlowsheet,
     type FlowsheetRunnerResult,
     type SetFlowsheetRunnerResult,
+    type ComparisonReport,
+    type SetComparisonResults,
     type EditorContent,
     type SetEditorContent,
     type ActivateFileName,
@@ -44,6 +46,8 @@ interface AppContextType {
     setIsRunningFlowsheet: SetIsRunningFlowsheet;
     flowsheetRunnerResult: FlowsheetRunnerResult | null;
     setFlowsheetRunnerResult: SetFlowsheetRunnerResult;
+    comparisonResults: ComparisonReport[];
+    setComparisonResults: SetComparisonResults;
     editorContent: EditorContent;
     setEditorContent: SetEditorContent;
     activateFileName: ActivateFileName;

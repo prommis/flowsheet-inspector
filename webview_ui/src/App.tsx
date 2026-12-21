@@ -3,12 +3,29 @@ import { vscode } from './vscode';
 import { useContext } from 'react';
 import { AppContext } from './context';
 import type { Diagnostics } from './interface/flowsheet_result_interface';
+import type { ComparisonReport } from './interface/interface';
 
 import TreePage from './tree_app.tsx'
 import EditorPage from './editor_page';
 import WebView from './web_view/main_display.tsx';
 import './webviewApp.css'
 import appCss from './css/app.module.css'
+
+function isComparisonResults(data: unknown): data is ComparisonReport[] {
+  if (!Array.isArray(data) || data.length < 2) {
+    return false;
+  }
+
+  return data.every(item =>
+    Number.isSafeInteger(item?.id) &&
+    item.id > 0 &&
+    item.report?.actions !== null &&
+    typeof item.report?.actions === 'object' &&
+    !Array.isArray(item.report.actions) &&
+    Array.isArray(item.report.last_run) &&
+    item.report.last_run.every((step: unknown) => typeof step === 'string')
+  );
+}
 
 export default function App() {
   const {
@@ -17,6 +34,7 @@ export default function App() {
     setActivateFileName, // the current activate file name
     flowsheetRunnerResult,
     setFlowsheetRunnerResult, // the idaes-run result
+    setComparisonResults,
     setExtensionErrorLogs, // the extension error logs
     setTerminalLogs,
     setIsLoading,
@@ -90,7 +108,7 @@ export default function App() {
 
   useEffect(() => {
     // listen extension message
-    window.addEventListener('message', (event) => {
+    const handleMessage = (event: MessageEvent) => {
       const message = event.data;
       switch (message.type) {
         case 'init':
@@ -164,7 +182,18 @@ export default function App() {
           break;
         case 'flowsheet_runner_result':
           console.log('receited flowsheet runner result, and update state');
+          setComparisonResults([]);
           setFlowsheetRunnerResult(message.data);
+          break;
+        case 'flowsheet_comparison_result':
+          if (!isComparisonResults(message.data)) {
+            setExtensionErrorLogs(prev => [
+              ...prev,
+              'Invalid comparison results received.'
+            ]);
+            break;
+          }
+          setComparisonResults(message.data);
           break;
         case 'error':
           console.log(`VSCode post error message: ${JSON.stringify(message)}`);
@@ -178,6 +207,7 @@ export default function App() {
           break;
         case 'start_new_run':
           // Clear previous run results so stale diagram/IPOPT/diagnostic data doesn't linger during a new run
+          setComparisonResults([]);
           setFlowsheetRunnerResult(null);
           setMermaidDiagram('');
           setExtensionErrorLogs([]);
@@ -273,10 +303,12 @@ export default function App() {
           console.log('Unknown message type:', JSON.stringify(message));
           break;
       }
-    });
+    };
+    window.addEventListener('message', handleMessage);
 
     // tell extension React is ready, can send data
     vscode.postMessage({ frontendInstruction: 'ready', fromPanel: 'treeView' });
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   return (
