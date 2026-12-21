@@ -37,6 +37,10 @@
     background: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.04));
 }
 
+.group_start {
+    border-left: 1px solid var(--vscode-panel-border, #333);
+}
+
 /* Search hit inside a cell; matches the tree view's highlight color */
 .cell_highlight {
     background: #e6a817;

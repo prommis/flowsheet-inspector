@@ -6,30 +6,70 @@ import { getSharedStreamData } from './stream_comparison';
 
 type SharedData = ReturnType<typeof getSharedStreamData>;
 
-function buildRunTable(runId: number, streams: SharedData['matchedStreams']) {
-    const headers = ['State variables', 'Units'];
-    const rows = new Map<string, TableCellValue[]>();
+function getRunLabel(runId: number, label?: string): string {
+    return label?.trim() || `Run ${runId}`;
+}
 
-    // Use the shared connection order, but keep this run's own stream names and units.
+function getStreamHeading(streamName: string, runLabel: string): string {
+    return `${streamName} (${runLabel})`;
+}
+
+function getUnitDisplay(units: readonly (string | null)[]) {
+    const first = units[0];
+    if (!first || units.some(unit => !unit)) {
+        return { label: 'Unavailable', showPerValue: true };
+    }
+    const sameUnit = units.every(unit => unit === first);
+    return { label: sameUnit ? first : 'Varies', showPerValue: !sameUnit };
+}
+
+type Reading = SharedData['matchedStreams'][number]['properties'][number]['readings'][number];
+
+function buildComparisonTable(streams: SharedData['matchedStreams']) {
+    const headers = ['State variables', 'Units'];
+    const groupStarts = new Set<number>();
+    const valueCount = streams.reduce((count, stream) => count + stream.streams.length, 0);
+    const byProperty = new Map<string, { name: string; readings: (Reading | undefined)[] }>();
+    let nextColumn = 0;
+
+    // Each connection gets one column per run, even when the stream was renamed.
     for (const stream of streams) {
-        const column = headers.length;
-        const entry = stream.streams.find(s => s.runId === runId);
-        headers.push(entry?.streamName ?? 'Unavailable');
+        if (nextColumn > 0) groupStarts.add(headers.length);
+        const columnByRun = new Map<number, number>();
+        for (const { runId, streamName } of stream.streams) {
+            headers.push(getStreamHeading(streamName, getRunLabel(runId)));
+            columnByRun.set(runId, nextColumn++);
+        }
 
         for (const property of stream.properties) {
-            const reading = property.readings.find(r => r.runId === runId);
-            if (!reading) continue;
-
-            let row = rows.get(property.key);
+            let row = byProperty.get(property.key);
             if (!row) {
-                row = [reading.propertyName, reading.unit ?? 'Unavailable', ...Array(streams.length).fill('Unavailable')];
-                rows.set(property.key, row);
+                row = {
+                    name: property.readings[0].propertyName,
+                    readings: Array(valueCount).fill(undefined)
+                };
+                byProperty.set(property.key, row);
             }
-            if (Number.isFinite(reading.value)) row[column] = reading.value;
+            for (const reading of property.readings) {
+                const column = columnByRun.get(reading.runId);
+                if (column !== undefined) row.readings[column] = reading;
+            }
         }
     }
 
-    return { runId, headers, rows: Array.from(rows.values()) };
+    // Only share a unit when it applies to the entire row.
+    const rows = Array.from(byProperty.values(), ({ name, readings }) => {
+        const units = readings.map(reading => reading?.unit?.trim() || null);
+        const { label, showPerValue } = getUnitDisplay(units);
+        const values = readings.map((reading, i): TableCellValue => {
+            if (!reading || !Number.isFinite(reading.value)) return 'Unavailable';
+            if (!showPerValue) return reading.value;
+            return `${reading.value} ${units[i] ?? '(unit unavailable)'}`;
+        });
+        return [name, label, ...values];
+    });
+
+    return { headers, rows, groupStarts };
 }
 
 function explainMissingMatch(issues: SharedData['unmatchedStreams']): string {
@@ -65,7 +105,7 @@ export default function StreamComparisonView() {
         return <p className={css.no_data} role="status">The matched streams have no property that appears exactly once in every run.</p>;
     }
 
-    const tables = comparisonResults.map(({ id }) => buildRunTable(id, matchedStreams));
+    const table = buildComparisonTable(matchedStreams);
     const hasUnmatched = unmatchedStreams.length > 0 || matchedStreams.some(stream => stream.unmatchedProperties.length > 0);
 
     return (
@@ -75,16 +115,10 @@ export default function StreamComparisonView() {
                     Some streams or properties could not be matched across all runs. Only unique matches are shown.
                 </p>
             )}
-            {tables.map(({ runId, headers, rows }) => (
-                <section
-                    key={runId}
-                    className={css.table_section}
-                    aria-labelledby={`${headingId}-${runId}`}
-                >
-                    <h3 id={`${headingId}-${runId}`} className={css.section_title}>Run {runId}</h3>
-                    <Table headers={headers} rows={rows} />
-                </section>
-            ))}
+            <section className={css.table_section} aria-labelledby={headingId}>
+                <h3 id={headingId} className={css.section_title}>Final Stream Table</h3>
+                <Table {...table} />
+            </section>
         </div>
     );
 }
