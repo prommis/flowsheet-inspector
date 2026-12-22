@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { activateWebviews } from "./webview_handler";
 import { IFrontendMessage } from "../interface";
 import runFlowsheet from "./run_flowsheet";
-import { getWebview, brodcastMessage, setResultsPanelTitle } from "./webview_handler";
+import { getWebview, brodcastMessage, setResultsPanelTitle, showComparison } from "./webview_handler";
 import { killProcessTree } from './platform_config';
 import { queryReportById, queryStepStatusesByRunId, queryRunException, queryReportFilenameById } from './sqlite_reader';
 import { broadcastCurrentPythonEnv, isPythonExtensionInstalled } from './python_env';
@@ -95,6 +95,52 @@ export default function webviewReceiveMessageHandler(context: vscode.ExtensionCo
                 webviewPanel.webview.postMessage({ type: 'github_issue_result', ...result });
             });
             break;
+        case 'compare_flowsheet_runs': {
+            const runIds = frontendMessage.runIds;
+
+            if (!Array.isArray(runIds) || runIds.length < 2) {
+                vscode.window.showErrorMessage(
+                    'Select at least two runs to compare.'
+                );
+                break;
+            }
+
+            if (runIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+                vscode.window.showErrorMessage('Invalid run ID.');
+                break;
+            }
+
+            if (new Set(runIds).size !== runIds.length) {
+                vscode.window.showErrorMessage(
+                    'Select different runs to compare.'
+                );
+                break;
+            }
+
+            try {
+                const reports = runIds.map(id => {
+                    const report = queryReportById(id);
+
+                    if (report === null || report === undefined) {
+                        throw new Error(`Report unavailable for run ${id}.`);
+                    }
+
+                    return { id, report };
+                });
+
+                void showComparison(reports);
+            } catch (error) {
+                const message = error instanceof Error
+                    ? error.message
+                    : 'Unknown error';
+
+                vscode.window.showErrorMessage(
+                    `Failed to retrieve reports: ${message}`
+                );
+            }
+
+            break;
+        }
         case 'pull_flowsheet_history':
             if (frontendMessage.id) {
                 console.log(`Loading historical run for ID: ${frontendMessage.id}`);

@@ -1,6 +1,7 @@
 export interface IFrontendMessage {
     frontendInstruction: string;
     fromPanel: string;
+    runIds?: number[];
     [key: string]: any;
 }
 

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
 import { getReactTemplate } from '../util/get_webview_template';
-import { registerWebview, unregisterWebview } from '../util/webview_handler';
+import { getWebview, hasPendingComparison, markResultsPanelReady, registerWebview, unregisterWebview } from '../util/webview_handler';
 import { trimFileName } from '../util/trim_file_name';
 import webviewReceiveMessageHandler from '../util/webview_receive_message_handler';
 
@@ -21,7 +21,9 @@ export default async function openWebView(context: vscode.ExtensionContext, outp
     const editor = vscode.window.activeTextEditor;
     let fileName = '';
 
-    if (!editor) {
+    // Saved comparisons can be opened from History without a source editor.
+    const comparing = hasPendingComparison();
+    if (!editor && !comparing) {
         // Fallback to activatedFileName from global state if focus is lost (e.g. ran from a webview panel)
         const activatedFileName = context.globalState.get<string>("activatedFileName");
         if (activatedFileName) {
@@ -31,14 +33,14 @@ export default async function openWebView(context: vscode.ExtensionContext, outp
             console.error('Flowsheet Inspector web view raise an error: fail to find or open the web view.');
             return;
         }
-    } else {
+    } else if (editor) {
         fileName = editor.document.fileName;
     }
 
     // Create a Webview Panel with split layout (top and bottom sections)
     const webViewPanel = vscode.window.createWebviewPanel(
         'fi.webView',
-        `Flowsheet Inspector - ${fileName.split(/[/\\]/).pop()}`,
+        comparing ? 'Flowsheet Inspector - Compare runs' : `Flowsheet Inspector - ${fileName.split(/[/\\]/).pop()}`,
         // vscode.ViewColumn.Beside, // Open beside current editor
         vscode.ViewColumn.Beside, // Open beside current editor
         // vscode.ViewColumn.Active,
@@ -54,15 +56,13 @@ export default async function openWebView(context: vscode.ExtensionContext, outp
 
     registerWebview("webView", webViewPanel);
 
-    // Set Webview HTML content - split layout
-    webViewPanel.webview.html = getReactTemplate(context, webViewPanel.webview, fileName, '');
-
     webViewPanel.webview.onDidReceiveMessage(message => {
         if (message.frontendInstruction === 'ready') {
             webViewPanel.webview.postMessage({
                 type: "init",
                 loadApp: 'webView'
             });
+            markResultsPanelReady(webViewPanel);
         } else {
             // Route every other instruction (e.g. focus_document from a
             // clicked traceback link in the logs) to the shared handler,
@@ -73,6 +73,17 @@ export default async function openWebView(context: vscode.ExtensionContext, outp
     });
 
     webViewPanel.onDidDispose(() => {
-        unregisterWebview("webView");
+        if (getWebview('webView') === webViewPanel) {
+            unregisterWebview("webView");
+        }
     });
+
+    // Listen for ready before starting the React app.
+    try {
+        webViewPanel.webview.html = getReactTemplate(context, webViewPanel.webview, fileName, '');
+    } catch (error) {
+        // A failed load must not leave a registered panel that can never send ready.
+        webViewPanel.dispose();
+        throw error;
+    }
 }

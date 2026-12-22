@@ -9,6 +9,11 @@ export type IsRunningFlowsheet = boolean;
 export type SetIsRunningFlowsheet = Dispatch<SetStateAction<IsRunningFlowsheet>>;
 export type { FlowsheetRunnerResult };
 export type SetFlowsheetRunnerResult = Dispatch<SetStateAction<FlowsheetRunnerResult | null>>;
+export type ComparisonReport = {
+    id: number;
+    report: FlowsheetRunnerResult;
+};
+export type SetComparisonResults = Dispatch<SetStateAction<ComparisonReport[]>>;
 export type EditorContent = string;
 export type SetEditorContent = Dispatch<SetStateAction<EditorContent>>;
 export type ActivateFileName = string;

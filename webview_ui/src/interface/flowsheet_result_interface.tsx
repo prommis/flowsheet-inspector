@@ -32,6 +32,11 @@ export interface DegreesOfFreedom {
 // One cell of the flowsheet-level stream table: [value, "fixed" | "unfixed"]
 export type StreamTableCell = [number | null, string];
 
+export interface StreamEndpoints {
+    source: string;
+    destination: string;
+}
+
 // Flowsheet-level stream table (pandas DataFrame, split orientation):
 // rows are state variables, columns are streams
 export interface FlowsheetStreamTable {
@@ -39,6 +44,7 @@ export interface FlowsheetStreamTable {
     units: (string | null)[];
     columns: string[];
     data: StreamTableCell[][];
+    endpoints?: Partial<Record<string, StreamEndpoints>>;
 }
 
 // Per-unit stream table (column-oriented): "Units" maps row label → unit

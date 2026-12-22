@@ -33,7 +33,12 @@ function timeSince(unixTimestampSeconds: number) {
     return Math.floor(seconds) + "s";
 }
 
-export default function LoadFlowsheetView() {
+interface LoadFlowsheetViewProps {
+    selectedRunIds: ReadonlySet<number>;
+    onToggleRun: (id: number) => void;
+}
+
+export default function LoadFlowsheetView({ selectedRunIds, onToggleRun }: LoadFlowsheetViewProps) {
     const { idaesHistoryList } = useContext(AppContext);
 
     const [searchQuery, setSearchQuery] = useState<string>("");
@@ -48,6 +53,18 @@ export default function LoadFlowsheetView() {
             (r.filename?.toLowerCase().includes(lowerQuery))
         );
     }, [idaesHistoryList, searchQuery]);
+
+    const runIds = (idaesHistoryList ?? [])
+        .filter(run => selectedRunIds.has(run.id))
+        .map(run => run.id);
+
+    const handleCompareRuns = () => {
+        vscode.postMessage({
+            frontendInstruction: "compare_flowsheet_runs",
+            fromPanel: "treeView",
+            runIds
+        });
+    };
 
     const handleLoadRun = (id?: number) => {
         if (id) {
@@ -67,15 +84,25 @@ export default function LoadFlowsheetView() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     disabled={idaesHistoryList === null}
                 />
+                <button
+                    type="button"
+                    className={css.primaryButton}
+                    disabled={runIds.length < 2}
+                    onClick={handleCompareRuns}
+                >
+                    Compare
+                </button>
 
                 <div className={css.actionGroup}>
                     <span className={css.runCount}>Runs: {filteredRuns.length}</span>
+                    <span className={css.runCount} role="status">{runIds.length} selected</span>
                 </div>
             </div>
 
             {/* Data Table */}
             <div className={css.tableContainer}>
                 <div className={css.headerRow}>
+                    <span aria-hidden="true" />
                     <div className={css.colStatus}>Status</div>
                     <div className={css.colTime}>Since</div>
                     <div>Flowsheet</div>
@@ -102,6 +129,14 @@ export default function LoadFlowsheetView() {
                                 onClick={() => handleLoadRun(run.id)}
                                 style={{ cursor: 'pointer' }}
                             >
+                                <label className={css.runSelection} onClick={event => event.stopPropagation()}>
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedRunIds.has(run.id)}
+                                        onChange={() => onToggleRun(run.id)}
+                                        aria-label={`Select ${displayName}, run ${run.id}`}
+                                    />
+                                </label>
                                 <div className={css.colStatus}>
                                     {run.status ? (
                                         <div className={`${css["status-icon"]} ${css["status-icon--success"]}`}>✓</div>
