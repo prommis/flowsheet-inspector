@@ -2,6 +2,8 @@ import { useContext, useId, useMemo } from 'react';
 import { AppContext } from '../context';
 import css from '../css/stream_table.module.css';
 import Table, { type TableCellValue } from '../util/table';
+import { getPropertyMessages, getStreamMessages } from './comparison_messages';
+import ComparisonWarning from './comparison_warning';
 import { getSharedStreamData } from './stream_comparison';
 
 type SharedData = ReturnType<typeof getSharedStreamData>;
@@ -72,49 +74,29 @@ function buildComparisonTable(streams: SharedData['matchedStreams']) {
     return { headers, rows, groupStarts };
 }
 
-function explainMissingMatch(issues: SharedData['unmatchedStreams']): string {
-    for (const issue of issues) {
-        switch (issue.reason) {
-            case 'too-few-runs':
-            case 'duplicate-run':
-                return 'Select at least two different runs in History.';
-            case 'missing-table':
-            case 'empty-table':
-                return `Run ${issue.runId} has no stream table data.`;
-            case 'missing-endpoints':
-                return `No streams matched. Run ${issue.runId} is missing source or destination ports for one or more streams.`;
-            case 'ambiguous-connection':
-                return 'No unique match was found. Multiple streams share the same source and destination ports.';
-        }
-    }
-    return 'No stream connects the same source and destination ports in every selected run.';
-}
-
 export default function StreamComparisonView() {
     const { comparisonResults } = useContext(AppContext);
-    const { matchedStreams, unmatchedStreams } = useMemo(
-        () => getSharedStreamData(comparisonResults),
-        [comparisonResults]
-    );
+    const { table, messages, hasMatchedStreams } = useMemo(() => {
+        const { matchedStreams, unmatchedStreams } = getSharedStreamData(comparisonResults);
+        return {
+            table: buildComparisonTable(matchedStreams),
+            messages: [
+                ...getStreamMessages(unmatchedStreams, getRunLabel),
+                ...getPropertyMessages(matchedStreams, getRunLabel)
+            ],
+            hasMatchedStreams: matchedStreams.length > 0
+        };
+    }, [comparisonResults]);
     const headingId = useId();
 
-    if (!matchedStreams.length) {
-        return <p className={css.no_data} role="status">{explainMissingMatch(unmatchedStreams)}</p>;
+    if (!table.rows.length) {
+        const heading = hasMatchedStreams ? 'No matching properties found.' : 'No matching streams found.';
+        return <ComparisonWarning messages={messages} heading={heading} />;
     }
-    if (!matchedStreams.some(stream => stream.properties.length)) {
-        return <p className={css.no_data} role="status">The matched streams have no property that appears exactly once in every run.</p>;
-    }
-
-    const table = buildComparisonTable(matchedStreams);
-    const hasUnmatched = unmatchedStreams.length > 0 || matchedStreams.some(stream => stream.unmatchedProperties.length > 0);
 
     return (
         <div className={css.table_sections}>
-            {hasUnmatched && (
-                <p className={css.no_data} role="status">
-                    Some streams or properties could not be matched across all runs. Only unique matches are shown.
-                </p>
-            )}
+            <ComparisonWarning messages={messages} />
             <section className={css.table_section} aria-labelledby={headingId}>
                 <h3 id={headingId} className={css.section_title}>Final Stream Table</h3>
                 <Table {...table} />
